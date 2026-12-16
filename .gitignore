@@ -1,0 +1,20 @@
+# Secrets and env
+.env
+.env.*
+*.pem
+serviceAccountKey*.json
+
+# Node
+node_modules/
+dist/
+
+# Firebase
+.firebase/
+firebase-debug.log
+*.log
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
