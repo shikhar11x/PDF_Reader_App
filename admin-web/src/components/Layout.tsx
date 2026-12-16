@@ -28,6 +28,13 @@ export default function Layout() {
             <FileText size={20} className="text-accent-soft" />
           </div>
           <span className="text-lg font-bold">PDF Reader</span>
+          <button
+            onClick={logout}
+            aria-label="Log out"
+            className="ml-auto rounded-lg border border-line p-2 text-muted hover:bg-navy-700 md:hidden"
+          >
+            <LogOut size={16} />
+          </button>
         </div>
 
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:pb-0">
