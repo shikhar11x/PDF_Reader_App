@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../features/admin/presentation/admin_home_screen.dart';
+import '../../features/admin/presentation/admin_dashboard_screen.dart';
+import '../../features/admin/presentation/admin_placeholder_screen.dart';
+import '../../features/admin/presentation/admin_settings_screen.dart';
+import '../../features/admin/presentation/admin_shell.dart';
 import '../../features/auth/data/auth_providers.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
@@ -21,18 +24,24 @@ class AppRoutes {
   static const register = '/register';
   static const forgotPassword = '/forgot-password';
 
+  // User area
   static const home = '/home';
   static const reports = '/reports';
   static const updates = '/updates';
   static const profile = '/profile';
 
+  // Admin area
   static const admin = '/admin';
+  static const adminReports = '/admin/reports';
+  static const adminUsers = '/admin/users';
+  static const adminUpdates = '/admin/updates';
+  static const adminSettings = '/admin/settings';
 
-  /// Screens a signed-out user may see.
   static const publicRoutes = {login, register, forgotPassword};
-
-  /// Screens that belong to the normal user area.
   static const userRoutes = {home, reports, updates, profile};
+
+  static bool isAdminPath(String location) =>
+      location == admin || location.startsWith('$admin/');
 }
 
 /// Lets GoRouter re-run its redirect whenever auth or role changes.
@@ -55,26 +64,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       final location = state.matchedLocation;
       final isPublic = AppRoutes.publicRoutes.contains(location);
 
-      // 1. Still checking whether someone is signed in.
       if (auth.isLoading) return AppRoutes.splash;
 
-      // 2. Signed out: only public screens are allowed.
       final user = auth.value;
       if (user == null) {
         return isPublic ? null : AppRoutes.login;
       }
 
-      // 3. Signed in: wait for the role from Firestore.
       final role = ref.read(userRoleProvider);
       if (role.isLoading) return AppRoutes.splash;
 
-      // If the role lookup fails, fall back to a normal user.
-      // (Rules still block any admin operation.)
+      // UI guard only. Firestore rules are the real protection.
       final isAdmin = role.value == UserRole.admin;
       final target = isAdmin ? AppRoutes.admin : AppRoutes.home;
 
       if (location == AppRoutes.splash || isPublic) return target;
-      if (location == AppRoutes.admin && !isAdmin) return AppRoutes.home;
+      if (AppRoutes.isAdminPath(location) && !isAdmin) return AppRoutes.home;
       if (isAdmin && AppRoutes.userRoutes.contains(location)) {
         return AppRoutes.admin;
       }
@@ -93,40 +98,99 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const ForgotPasswordScreen(),
       ),
 
-      // Normal user area with bottom navigation.
+      // ---------- Normal user area ----------
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => UserShell(shell: shell),
         branches: [
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: AppRoutes.home,
-              builder: (_, _) => const UserHomeScreen(),
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: AppRoutes.reports,
-              builder: (_, _) => const ReportsScreen(),
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: AppRoutes.updates,
-              builder: (_, _) => const UpdatesScreen(),
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: AppRoutes.profile,
-              builder: (_, _) => const ProfileScreen(),
-            ),
-          ]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.home,
+                builder: (_, _) => const UserHomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.reports,
+                builder: (_, _) => const ReportsScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.updates,
+                builder: (_, _) => const UpdatesScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.profile,
+                builder: (_, _) => const ProfileScreen(),
+              ),
+            ],
+          ),
         ],
       ),
 
-      GoRoute(
-        path: AppRoutes.admin,
-        builder: (_, _) => const AdminHomeScreen(),
+      // ---------- Admin area ----------
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => AdminShell(shell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.admin,
+                builder: (_, _) => const AdminDashboardScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.adminReports,
+                builder: (_, _) => const AdminPlaceholderScreen(
+                  title: 'Reports',
+                  icon: Icons.picture_as_pdf_outlined,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.adminUsers,
+                builder: (_, _) => const AdminPlaceholderScreen(
+                  title: 'Users',
+                  icon: Icons.people_outline,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.adminUpdates,
+                builder: (_, _) => const AdminPlaceholderScreen(
+                  title: 'Updates',
+                  icon: Icons.campaign_outlined,
+                ),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoutes.adminSettings,
+                builder: (_, _) => const AdminSettingsScreen(),
+              ),
+            ],
+          ),
+        ],
       ),
     ],
   );
