@@ -6,6 +6,8 @@ import '../../features/admin/presentation/admin_dashboard_screen.dart';
 import '../../features/admin/presentation/admin_placeholder_screen.dart';
 import '../../features/admin/presentation/admin_settings_screen.dart';
 import '../../features/admin/presentation/admin_shell.dart';
+import '../../features/admin/users/admin_user_detail_screen.dart';
+import '../../features/admin/users/admin_users_screen.dart';
 import '../../features/auth/data/auth_providers.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
@@ -160,17 +162,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.adminUsers,
-                builder: (_, _) => const AdminPlaceholderScreen(
-                  title: 'Users',
-                  icon: Icons.people_outline,
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: AppRoutes.adminUsers,
+              builder: (_, _) => const AdminUsersScreen(),
+              routes: [
+                GoRoute(
+                  path: ':uid',
+                  builder: (_, state) => AdminUserDetailScreen(
+                    uid: state.pathParameters['uid']!,
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ]),
           StatefulShellBranch(
             routes: [
               GoRoute(
