@@ -72,7 +72,12 @@ class AdminReportsRepository {
       });
       _log(batch, 'Created report "${title.trim()}"', ref.id);
     } else {
-      batch.update(ref, data);
+      final current = await ref.get();
+      final hasDate = current.data()?['publishedAt'] != null;
+      batch.update(ref, {
+        ...data,
+        if (publish && !hasDate) 'publishedAt': FieldValue.serverTimestamp(),
+      });
       _log(batch, 'Edited report "${title.trim()}"', ref.id);
     }
 
