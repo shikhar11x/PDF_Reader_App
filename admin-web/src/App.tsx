@@ -3,6 +3,8 @@ import { useAuth } from './auth/AuthContext'
 import Layout from './components/Layout'
 import LoginPage from './pages/LoginPage'
 import DashboardPage from './pages/DashboardPage'
+import UsersPage from './pages/UsersPage'
+import UserDetailPage from './pages/UserDetailPage'
 
 function Protected() {
   const { user, isAdmin, loading } = useAuth()
@@ -24,6 +26,8 @@ export default function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route element={<Protected />}>
         <Route path="/" element={<DashboardPage />} />
+        <Route path="/users" element={<UsersPage />} />
+        <Route path="/users/:uid" element={<UserDetailPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
