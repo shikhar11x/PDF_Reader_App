@@ -96,3 +96,64 @@ export const fmtDateTime = (d: Date | null) =>
         minute: '2-digit',
       })
     : ''
+
+// ---------- Reports ----------
+export const REPORT_CATEGORIES = ['Market', 'Economy', 'Company', 'Sector', 'Other']
+
+export interface Report {
+  id: string
+  title: string
+  description: string
+  category: string
+  access: 'free' | 'paid'
+  published: boolean
+  hasFile: boolean
+  createdAt: Date | null
+  publishedAt: Date | null
+}
+
+export function parseReport(id: string, d: DocumentData): Report {
+  return {
+    id,
+    title: d.title ?? '',
+    description: d.description ?? '',
+    category: d.categoryName ?? 'Other',
+    access: d.accessLevel === 'free' ? 'free' : 'paid',
+    published: d.status === 'published',
+    hasFile: !!d.filePath,
+    createdAt: toDate(d.createdAt),
+    publishedAt: toDate(d.publishedAt),
+  }
+}
+
+// ---------- Updates ----------
+export type UpdateType = 'update' | 'announcement' | 'important'
+export const UPDATE_TYPES: { value: UpdateType; label: string }[] = [
+  { value: 'update', label: 'Update' },
+  { value: 'announcement', label: 'Announcement' },
+  { value: 'important', label: 'Important' },
+]
+
+export interface AppUpdate {
+  id: string
+  title: string
+  body: string
+  type: UpdateType
+  published: boolean
+  createdAt: Date | null
+  publishedAt: Date | null
+}
+
+export function parseUpdate(id: string, d: DocumentData): AppUpdate {
+  const t = d.type as string
+  return {
+    id,
+    title: d.title ?? '',
+    body: d.body ?? '',
+    type: t === 'announcement' || t === 'important' ? t : 'update',
+    published: d.status === 'published',
+    createdAt: toDate(d.createdAt),
+    publishedAt: toDate(d.publishedAt),
+  }
+}
+

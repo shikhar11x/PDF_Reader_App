@@ -9,18 +9,26 @@ import {
   orderBy,
   query,
   serverTimestamp,
+  startAfter,
   startAt,
   Timestamp,
   where,
   writeBatch,
+  type QueryDocumentSnapshot,
+  type WriteBatch,
 } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import {
   isActive,
+  parseReport,
+  parseUpdate,
   parseUser,
   toDate,
   type ActivityItem,
+  type AppUpdate,
   type HistoryItem,
+  type Report,
+  type UpdateType,
   type UserProfile,
 } from './types'
 
@@ -42,7 +50,7 @@ export async function fetchStats() {
       ),
       count(query(users, where('subscription.status', '==', 'active'))),
       count(query(users, where('subscription.status', '==', 'expired'))),
-      count(collection(db, 'reports')),
+      count(query(collection(db, 'reports'), where('status', '==', 'published'))),
       count(collection(db, 'updates')),
     ])
 
@@ -211,4 +219,205 @@ export async function setBlocked(user: UserProfile, blocked: boolean) {
     createdAt: serverTimestamp(),
   })
   await batch.commit()
+}
+
+// ---------- Shared log helper ----------
+function logTo(
+  batch: WriteBatch,
+  action: string,
+  targetType: string,
+  targetId: string,
+) {
+  const admin = currentAdmin()
+  batch.set(doc(collection(db, 'activityLogs')), {
+    actorId: admin.uid,
+    actorEmail: admin.email ?? '',
+    action,
+    targetType,
+    targetId,
+    createdAt: serverTimestamp(),
+  })
+}
+
+// ---------- Reports ----------
+export interface ReportInput {
+  title: string
+  description: string
+  category: string
+  access: 'free' | 'paid'
+  publish: boolean
+}
+
+export async function listReports(): Promise<Report[]> {
+  const snap = await getDocs(
+    query(collection(db, 'reports'), orderBy('createdAt', 'desc')),
+  )
+  return snap.docs.map((d) => parseReport(d.id, d.data()))
+}
+
+export async function saveReport(existing: Report | null, input: ReportInput) {
+  const admin = currentAdmin()
+  const batch = writeBatch(db)
+  const ref = existing
+    ? doc(db, 'reports', existing.id)
+    : doc(collection(db, 'reports'))
+  const title = input.title.trim()
+
+  const data = {
+    title,
+    titleLower: title.toLowerCase(),
+    description: input.description.trim(),
+    categoryName: input.category,
+    accessLevel: input.access,
+    status: input.publish ? 'published' : 'draft',
+    updatedAt: serverTimestamp(),
+  }
+
+  if (!existing) {
+    batch.set(ref, {
+      ...data,
+      filePath: null,
+      thumbnailPath: null,
+      publishedAt: input.publish ? serverTimestamp() : null,
+      createdBy: admin.uid,
+      createdAt: serverTimestamp(),
+    })
+    logTo(batch, `Created report "${title}"`, 'report', ref.id)
+  } else {
+    batch.update(ref, {
+      ...data,
+      ...(input.publish && !existing.publishedAt
+        ? { publishedAt: serverTimestamp() }
+        : {}),
+    })
+    logTo(batch, `Edited report "${title}"`, 'report', ref.id)
+  }
+  await batch.commit()
+}
+
+export async function setReportPublished(r: Report, publish: boolean) {
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'reports', r.id), {
+    status: publish ? 'published' : 'draft',
+    updatedAt: serverTimestamp(),
+    ...(publish && !r.publishedAt ? { publishedAt: serverTimestamp() } : {}),
+  })
+  logTo(
+    batch,
+    `${publish ? 'Published' : 'Unpublished'} report "${r.title}"`,
+    'report',
+    r.id,
+  )
+  await batch.commit()
+}
+
+export async function deleteReport(r: Report) {
+  const batch = writeBatch(db)
+  batch.delete(doc(db, 'reports', r.id))
+  logTo(batch, `Deleted report "${r.title}"`, 'report', r.id)
+  await batch.commit()
+}
+
+// ---------- Updates ----------
+export interface UpdateInput {
+  title: string
+  body: string
+  type: UpdateType
+  publish: boolean
+}
+
+export async function listUpdates(): Promise<AppUpdate[]> {
+  const snap = await getDocs(
+    query(collection(db, 'updates'), orderBy('createdAt', 'desc')),
+  )
+  return snap.docs.map((d) => parseUpdate(d.id, d.data()))
+}
+
+export async function saveUpdate(existing: AppUpdate | null, input: UpdateInput) {
+  const admin = currentAdmin()
+  const batch = writeBatch(db)
+  const ref = existing
+    ? doc(db, 'updates', existing.id)
+    : doc(collection(db, 'updates'))
+  const title = input.title.trim()
+
+  const data = {
+    title,
+    titleLower: title.toLowerCase(),
+    body: input.body.trim(),
+    type: input.type,
+    status: input.publish ? 'published' : 'draft',
+    updatedAt: serverTimestamp(),
+  }
+
+  if (!existing) {
+    batch.set(ref, {
+      ...data,
+      imagePath: null,
+      pushSent: false,
+      publishedAt: input.publish ? serverTimestamp() : null,
+      createdBy: admin.uid,
+      createdAt: serverTimestamp(),
+    })
+    logTo(batch, `Created post "${title}"`, 'update', ref.id)
+  } else {
+    batch.update(ref, {
+      ...data,
+      ...(input.publish && !existing.publishedAt
+        ? { publishedAt: serverTimestamp() }
+        : {}),
+    })
+    logTo(batch, `Edited post "${title}"`, 'update', ref.id)
+  }
+  await batch.commit()
+}
+
+export async function setUpdatePublished(u: AppUpdate, publish: boolean) {
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'updates', u.id), {
+    status: publish ? 'published' : 'draft',
+    updatedAt: serverTimestamp(),
+    ...(publish && !u.publishedAt ? { publishedAt: serverTimestamp() } : {}),
+  })
+  logTo(
+    batch,
+    `${publish ? 'Published' : 'Unpublished'} post "${u.title}"`,
+    'update',
+    u.id,
+  )
+  await batch.commit()
+}
+
+export async function deleteUpdate(u: AppUpdate) {
+  const batch = writeBatch(db)
+  batch.delete(doc(db, 'updates', u.id))
+  logTo(batch, `Deleted post "${u.title}"`, 'update', u.id)
+  await batch.commit()
+}
+
+// ---------- Activity log (cursor pagination) ----------
+export interface ActivityPage {
+  items: ActivityItem[]
+  cursor: QueryDocumentSnapshot | null
+}
+
+export async function fetchActivityPage(
+  cursor: QueryDocumentSnapshot | null,
+  size = 20,
+): Promise<ActivityPage> {
+  const col = collection(db, 'activityLogs')
+  const q = cursor
+    ? query(col, orderBy('createdAt', 'desc'), startAfter(cursor), limit(size))
+    : query(col, orderBy('createdAt', 'desc'), limit(size))
+
+  const snap = await getDocs(q)
+  return {
+    items: snap.docs.map((d) => ({
+      id: d.id,
+      action: d.data().action ?? '',
+      actorEmail: d.data().actorEmail ?? '',
+      createdAt: toDate(d.data().createdAt),
+    })),
+    cursor: snap.docs.length === size ? snap.docs[snap.docs.length - 1] : null,
+  }
 }
