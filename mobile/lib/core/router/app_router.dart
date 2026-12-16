@@ -6,6 +6,8 @@ import '../../features/admin/presentation/admin_dashboard_screen.dart';
 import '../../features/admin/presentation/admin_placeholder_screen.dart';
 import '../../features/admin/presentation/admin_settings_screen.dart';
 import '../../features/admin/presentation/admin_shell.dart';
+import '../../features/admin/reports/admin_report_form_screen.dart';
+import '../../features/admin/reports/admin_reports_screen.dart';
 import '../../features/admin/users/admin_user_detail_screen.dart';
 import '../../features/admin/users/admin_users_screen.dart';
 import '../../features/auth/data/auth_providers.dart';
@@ -151,17 +153,24 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.adminReports,
-                builder: (_, _) => const AdminPlaceholderScreen(
-                  title: 'Reports',
-                  icon: Icons.picture_as_pdf_outlined,
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: AppRoutes.adminReports,
+              builder: (_, _) => const AdminReportsScreen(),
+              routes: [
+                GoRoute(
+                  path: 'new',
+                  builder: (_, _) => const AdminReportFormScreen(),
                 ),
-              ),
-            ],
-          ),
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) => AdminReportFormScreen(
+                    reportId: state.pathParameters['id'],
+                  ),
+                ),
+              ],
+            ),
+          ]),
           StatefulShellBranch(routes: [
             GoRoute(
               path: AppRoutes.adminUsers,
