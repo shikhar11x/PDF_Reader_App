@@ -1,0 +1,98 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Helpers ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    // Admin = document exists in /admins/{uid}.
+    // That collection can only be written from the Firebase Console.
+    function isAdmin() {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // ---------- Admins (console-only writes) ----------
+    match /admins/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // ---------- Users ----------
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+
+      // A user may create ONLY their own doc, as a free user, with no admin power.
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly([
+          'email', 'emailLower', 'displayName', 'photoUrl',
+          'subscription', 'accessBlocked', 'createdAt', 'lastLoginAt'
+        ])
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.subscription.status == 'none'
+        && request.resource.data.accessBlocked == false;
+
+      // Users may change only harmless profile fields.
+      // Admins may change anything (subscription, access, etc.).
+      allow update: if isAdmin()
+        || (isOwner(uid)
+            && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['displayName', 'photoUrl', 'lastLoginAt']));
+
+      allow delete: if false;
+    }
+
+    // ---------- Subscription history ----------
+    match /subscriptions/{subId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isAdmin();
+      allow update, delete: if false;   // history is append-only
+    }
+
+    // ---------- Plans and categories ----------
+    match /plans/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /categories/{id} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // ---------- Reports ----------
+    match /reports/{reportId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.status == 'published');
+      allow write: if isAdmin();
+    }
+
+    // ---------- Updates / announcements ----------
+    match /updates/{updateId} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.status == 'published');
+      allow write: if isAdmin();
+    }
+
+    // ---------- Activity logs (audit trail) ----------
+    match /activityLogs/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.actorId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ---------- Everything else is denied ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
