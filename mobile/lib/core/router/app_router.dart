@@ -17,6 +17,7 @@ import '../../features/auth/presentation/register_screen.dart';
 import '../../features/home/presentation/user_home_screen.dart';
 import '../../features/home/presentation/user_shell.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/reports/presentation/report_detail_screen.dart';
 import '../../features/reports/presentation/reports_screen.dart';
 import '../../features/splash/presentation/splash_screen.dart';
 import '../../features/updates/presentation/updates_screen.dart';
@@ -46,6 +47,9 @@ class AppRoutes {
 
   static bool isAdminPath(String location) =>
       location == admin || location.startsWith('$admin/');
+
+  static bool isUserPath(String location) =>
+      userRoutes.any((r) => location == r || location.startsWith('$r/'));
 }
 
 /// Lets GoRouter re-run its redirect whenever auth or role changes.
@@ -84,7 +88,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (location == AppRoutes.splash || isPublic) return target;
       if (AppRoutes.isAdminPath(location) && !isAdmin) return AppRoutes.home;
-      if (isAdmin && AppRoutes.userRoutes.contains(location)) {
+      if (isAdmin && AppRoutes.isUserPath(location)) {
         return AppRoutes.admin;
       }
 
@@ -114,14 +118,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               ),
             ],
           ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.reports,
-                builder: (_, _) => const ReportsScreen(),
-              ),
-            ],
-          ),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: AppRoutes.reports,
+              builder: (_, _) => const ReportsScreen(),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) => ReportDetailScreen(
+                    id: state.pathParameters['id']!,
+                  ),
+                ),
+              ],
+            ),
+          ]),
           StatefulShellBranch(
             routes: [
               GoRoute(
