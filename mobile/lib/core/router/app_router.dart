@@ -21,6 +21,7 @@ import '../../features/profile/presentation/profile_screen.dart';
 import '../../features/reports/presentation/report_detail_screen.dart';
 import '../../features/reports/presentation/reports_screen.dart';
 import '../../features/splash/presentation/splash_screen.dart';
+import '../../features/updates/presentation/update_detail_screen.dart';
 import '../../features/updates/presentation/updates_screen.dart';
 
 class AppRoutes {
@@ -133,14 +134,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               ],
             ),
           ]),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: AppRoutes.updates,
-                builder: (_, _) => const UpdatesScreen(),
-              ),
-            ],
-          ),
+          StatefulShellBranch(routes: [
+            GoRoute(
+              path: AppRoutes.updates,
+              builder: (_, _) => const UpdatesScreen(),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) => UpdateDetailScreen(
+                    id: state.pathParameters['id']!,
+                  ),
+                ),
+              ],
+            ),
+          ]),
           StatefulShellBranch(
             routes: [
               GoRoute(
