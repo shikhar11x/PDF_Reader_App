@@ -1,1 +1,21 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"pdf-reader-app-xi","appId":"1:756369230672:android:64d4e2c3c3dd67777d3a55","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"pdf-reader-app-xi","configurations":{"android":"1:756369230672:android:64d4e2c3c3dd67777d3a55"}}}}}}
+{
+    "flutter": {
+        "platforms": {
+            "android": {
+                "default": {
+                    "projectId": "pdf-reader-app-xi",
+                    "appId": "1:756369230672:android:64d4e2c3c3dd67777d3a55",
+                    "fileOutput": "android/app/google-services.json"
+                }
+            },
+            "dart": {
+                "lib/firebase_options.dart": {
+                    "projectId": "pdf-reader-app-xi",
+                    "configurations": {
+                        "android": "1:756369230672:android:64d4e2c3c3dd67777d3a55"
+                    }
+                }
+            }
+        }
+    }
+}
