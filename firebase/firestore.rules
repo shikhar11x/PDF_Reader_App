@@ -36,8 +36,12 @@ service cloud.firestore {
           'subscription', 'accessBlocked', 'createdAt', 'lastLoginAt'
         ])
         && request.resource.data.email == request.auth.token.email
+        && request.resource.data.emailLower == request.auth.token.email.lower()
         && request.resource.data.subscription.status == 'none'
-        && request.resource.data.accessBlocked == false;
+        && request.resource.data.subscription.planId == null
+        && request.resource.data.subscription.endAt == null
+        && request.resource.data.accessBlocked == false
+        && request.resource.data.createdAt == request.time;
 
       // Users may change only harmless profile fields.
       // Admins may change anything (subscription, access, etc.).
@@ -72,14 +76,27 @@ service cloud.firestore {
     match /reports/{reportId} {
       allow read: if isAdmin()
         || (signedIn() && resource.data.status == 'published');
-      allow write: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 200
+        && request.resource.data.status in ['draft', 'published']
+        && request.resource.data.accessLevel in ['free', 'paid'];
+      allow delete: if isAdmin();
     }
 
     // ---------- Updates / announcements ----------
     match /updates/{updateId} {
       allow read: if isAdmin()
         || (signedIn() && resource.data.status == 'published');
-      allow write: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 3
+        && request.resource.data.title.size() <= 200
+        && request.resource.data.body is string
+        && request.resource.data.status in ['draft', 'published']
+        && request.resource.data.type in ['update', 'announcement', 'important'];
+      allow delete: if isAdmin();
     }
 
     // ---------- Activity logs (audit trail) ----------
