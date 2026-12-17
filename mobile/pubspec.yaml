@@ -45,6 +45,7 @@ dependencies:
   equatable: ^3.0.0
   shimmer: ^4.0.0
   cached_network_image: ^4.1.1
+  pdfrx: ^3.7.0
 
 dev_dependencies:
   flutter_test:
