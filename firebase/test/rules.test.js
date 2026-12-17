@@ -6,8 +6,10 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing'
 import {
-  doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp,
+  doc, getDoc, getDocs, collection, setDoc, updateDoc, deleteDoc,
+  serverTimestamp, Bytes,
 } from 'firebase/firestore'
+
 
 let env
 
@@ -35,6 +37,35 @@ beforeEach(async () => {
     })
     await setDoc(doc(db, 'reports/draft'), {
       title: 'Draft report', status: 'draft', accessLevel: 'paid',
+    })
+    const future = new Date(Date.now() + 86400000)
+    const base = {
+      photoUrl: null, displayName: '', accessBlocked: false,
+      createdAt: new Date(), lastLoginAt: new Date(),
+    }
+    await setDoc(doc(db, 'users/paid'), {
+      ...base, email: 'p@test.com', emailLower: 'p@test.com',
+      subscription: { status: 'active', planId: 'x', startAt: new Date(), endAt: future },
+    })
+    await setDoc(doc(db, 'users/blockedpaid'), {
+      ...base, email: 'b@test.com', emailLower: 'b@test.com', accessBlocked: true,
+      subscription: { status: 'active', planId: 'x', startAt: new Date(), endAt: future },
+    })
+    await setDoc(doc(db, 'users/lapsed'), {
+      ...base, email: 'l@test.com', emailLower: 'l@test.com',
+      subscription: { status: 'active', planId: 'x', startAt: new Date(), endAt: new Date(Date.now() - 1000) },
+    })
+    await setDoc(doc(db, 'reports/pub/chunks/0000'), {
+      index: 0, data: Bytes.fromUint8Array(new Uint8Array([37, 80, 68, 70])),
+    })
+    await setDoc(doc(db, 'reports/draft/chunks/0000'), {
+      index: 0, data: Bytes.fromUint8Array(new Uint8Array([37, 80, 68, 70])),
+    })
+    await setDoc(doc(db, 'reports/freepub'), {
+      title: 'Free report', status: 'published', accessLevel: 'free',
+    })
+    await setDoc(doc(db, 'reports/freepub/chunks/0000'), {
+      index: 0, data: Bytes.fromUint8Array(new Uint8Array([37, 80, 68, 70])),
     })
   })
 })
@@ -136,5 +167,37 @@ describe('subscriptions and logs', () => {
   it('admin can write a log as themselves only', async () => {
     await assertSucceeds(setDoc(doc(asAdmin(), 'activityLogs/l1'), { actorId: 'admin1', action: 'x' }))
     await assertFails(setDoc(doc(asAdmin(), 'activityLogs/l2'), { actorId: 'someoneElse', action: 'x' }))
+  })
+})
+
+describe('pdf chunks', () => {
+  const chunks = (db, id) => getDocs(collection(db, `reports/${id}/chunks`))
+
+  it('free user cannot read paid report chunks', async () => {
+    await assertFails(chunks(asUser1(), 'pub'))
+  })
+  it('active subscriber can read paid report chunks', async () => {
+    await assertSucceeds(chunks(asUser('paid', 'p@test.com'), 'pub'))
+  })
+  it('blocked subscriber cannot read chunks', async () => {
+    await assertFails(chunks(asUser('blockedpaid', 'b@test.com'), 'pub'))
+  })
+  it('expired subscriber cannot read paid chunks', async () => {
+    await assertFails(chunks(asUser('lapsed', 'l@test.com'), 'pub'))
+  })
+  it('free user can read free report chunks', async () => {
+    await assertSucceeds(chunks(asUser1(), 'freepub'))
+  })
+  it('nobody but admin reads draft chunks', async () => {
+    await assertFails(chunks(asUser('paid', 'p@test.com'), 'draft'))
+    await assertSucceeds(chunks(asAdmin(), 'draft'))
+  })
+  it('anonymous cannot read chunks', async () => {
+    await assertFails(chunks(anon(), 'freepub'))
+  })
+  it('user cannot write chunks, admin can', async () => {
+    const data = Bytes.fromUint8Array(new Uint8Array([1, 2, 3]))
+    await assertFails(setDoc(doc(asUser('paid', 'p@test.com'), 'reports/pub/chunks/0001'), { index: 1, data }))
+    await assertSucceeds(setDoc(doc(asAdmin(), 'reports/pub/chunks/0001'), { index: 1, data }))
   })
 })

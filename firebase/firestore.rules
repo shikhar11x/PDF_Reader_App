@@ -19,6 +19,19 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
+        // Can this user read the PDF chunks of a report?
+    function userCanReadFile(reportId) {
+      let report = get(/databases/$(database)/documents/reports/$(reportId)).data;
+      let user = get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+      return signedIn()
+        && report.status == 'published'
+        && user.accessBlocked == false
+        && (report.accessLevel == 'free'
+            || (user.subscription.status == 'active'
+                && user.subscription.endAt != null
+                && user.subscription.endAt > request.time));
+    }
+
     // ---------- Admins (console-only writes) ----------
     match /admins/{uid} {
       allow read: if isOwner(uid) || isAdmin();
@@ -83,6 +96,17 @@ service cloud.firestore {
         && request.resource.data.status in ['draft', 'published']
         && request.resource.data.accessLevel in ['free', 'paid'];
       allow delete: if isAdmin();
+
+      // PDF bytes, split into chunks.
+      match /chunks/{chunkId} {
+        allow read: if isAdmin() || userCanReadFile(reportId);
+        allow create, update: if isAdmin()
+          && request.resource.data.keys().hasOnly(['index', 'data'])
+          && request.resource.data.index is int
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 800000;
+        allow delete: if isAdmin();
+      }
     }
 
     // ---------- Updates / announcements ----------
