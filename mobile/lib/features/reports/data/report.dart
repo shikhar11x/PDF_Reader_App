@@ -21,6 +21,7 @@ class Report {
     required this.access,
     required this.status,
     this.filePath,
+    this.chunkCount = 0,
     this.createdAt,
     this.publishedAt,
   });
@@ -32,6 +33,7 @@ class Report {
   final ReportAccess access;
   final ReportStatus status;
   final String? filePath;
+  final int chunkCount;
   final DateTime? createdAt;
   final DateTime? publishedAt;
 
@@ -52,6 +54,7 @@ class Report {
           ? ReportStatus.published
           : ReportStatus.draft,
       filePath: d['filePath'] as String?,
+      chunkCount: (d['chunkCount'] as num?)?.toInt() ?? 0,
       createdAt: (d['createdAt'] as Timestamp?)?.toDate(),
       publishedAt: (d['publishedAt'] as Timestamp?)?.toDate(),
     );

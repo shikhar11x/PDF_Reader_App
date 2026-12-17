@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../viewer/secure_viewer_screen.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/state_views.dart';
@@ -48,16 +49,18 @@ class ReportDetailScreen extends ConsumerWidget {
             children: [
               Text(
                 r.title,
-                style: textTheme.headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                style: textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 '${r.category}'
                 '${r.publishedAt != null ? ' · ${fmt.format(r.publishedAt!)}' : ''}'
                 ' · ${r.access == ReportAccess.free ? 'Free' : 'Premium'}',
-                style: textTheme.bodyMedium
-                    ?.copyWith(color: AppColors.textSecondary),
+                style: textTheme.bodyMedium?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
               const SizedBox(height: 20),
               Text(
@@ -72,17 +75,21 @@ class ReportDetailScreen extends ConsumerWidget {
                   label: 'Open report',
                   icon: Icons.menu_book_outlined,
                   onPressed: () {
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            r.hasFile
-                                ? 'Secure viewer coming soon.'
-                                : 'PDF has not been uploaded yet.',
+                    if (!r.hasFile) {
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          const SnackBar(
+                            content: Text('PDF has not been uploaded yet.'),
                           ),
-                        ),
-                      );
+                        );
+                      return;
+                    }
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => SecureViewerScreen(report: r),
+                      ),
+                    );
                   },
                 )
               else
@@ -90,7 +97,7 @@ class ReportDetailScreen extends ConsumerWidget {
                   message: blocked
                       ? 'Your access has been restricted. Please contact support.'
                       : 'This is a premium report. Subscribe to unlock it. '
-                          'Contact support to activate your plan.',
+                            'Contact support to activate your plan.',
                 ),
             ],
           );
