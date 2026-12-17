@@ -1,4 +1,5 @@
 import {
+  Bytes,
   collection,
   doc,
   endAt,
@@ -12,6 +13,7 @@ import {
   startAfter,
   startAt,
   Timestamp,
+  updateDoc,
   where,
   writeBatch,
   type QueryDocumentSnapshot,
@@ -312,6 +314,7 @@ export async function setReportPublished(r: Report, publish: boolean) {
 }
 
 export async function deleteReport(r: Report) {
+  await deleteChunks(r.id)
   const batch = writeBatch(db)
   batch.delete(doc(db, 'reports', r.id))
   logTo(batch, `Deleted report "${r.title}"`, 'report', r.id)
@@ -420,4 +423,75 @@ export async function fetchActivityPage(
     })),
     cursor: snap.docs.length === size ? snap.docs[snap.docs.length - 1] : null,
   }
+}
+
+// ---------- PDF storage (Firestore chunks) ----------
+const CHUNK_SIZE = 700_000
+export const MAX_PDF_BYTES = 10 * 1024 * 1024
+
+async function deleteChunks(reportId: string) {
+  const snap = await getDocs(collection(db, 'reports', reportId, 'chunks'))
+  for (let i = 0; i < snap.docs.length; i += 400) {
+    const batch = writeBatch(db)
+    snap.docs.slice(i, i + 400).forEach((d) => batch.delete(d.ref))
+    await batch.commit()
+  }
+}
+
+export async function uploadReportPdf(
+  r: Report,
+  file: File,
+  onProgress: (done: number, total: number) => void,
+) {
+  if (file.size === 0 || file.size > MAX_PDF_BYTES) {
+    throw new Error('PDF must be between 1 byte and 10 MB.')
+  }
+  const head = await file.slice(0, 5).text()
+  if (head !== '%PDF-') throw new Error('That file is not a valid PDF.')
+
+  const reportRef = doc(db, 'reports', r.id)
+
+  // Mark as "no file" first, so a half-finished upload is never served.
+  await updateDoc(reportRef, { filePath: null })
+  await deleteChunks(r.id)
+
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const total = Math.ceil(bytes.length / CHUNK_SIZE)
+
+  for (let start = 0; start < total; start += 4) {
+    const batch = writeBatch(db)
+    for (let i = start; i < Math.min(start + 4, total); i++) {
+      batch.set(doc(db, 'reports', r.id, 'chunks', String(i).padStart(4, '0')), {
+        index: i,
+        data: Bytes.fromUint8Array(
+          bytes.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE),
+        ),
+      })
+    }
+    await batch.commit()
+    onProgress(Math.min(start + 4, total), total)
+  }
+
+  const batch = writeBatch(db)
+  batch.update(reportRef, {
+    filePath: 'firestore-chunks',
+    fileSizeBytes: bytes.length,
+    chunkCount: total,
+    updatedAt: serverTimestamp(),
+  })
+  logTo(batch, `Uploaded PDF for "${r.title}"`, 'report', r.id)
+  await batch.commit()
+}
+
+export async function removeReportPdf(r: Report) {
+  await updateDoc(doc(db, 'reports', r.id), { filePath: null })
+  await deleteChunks(r.id)
+  const batch = writeBatch(db)
+  batch.update(doc(db, 'reports', r.id), {
+    fileSizeBytes: null,
+    chunkCount: null,
+    updatedAt: serverTimestamp(),
+  })
+  logTo(batch, `Removed PDF from "${r.title}"`, 'report', r.id)
+  await batch.commit()
 }

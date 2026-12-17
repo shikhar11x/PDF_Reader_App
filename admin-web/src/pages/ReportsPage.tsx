@@ -1,11 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Search } from 'lucide-react'
 import {
   deleteReport,
   listReports,
+  removeReportPdf,
   saveReport,
   setReportPublished,
+  uploadReportPdf,
 } from '../lib/api'
 import { REPORT_CATEGORIES, fmtDate, type Report } from '../lib/types'
 import Modal, { inputCls } from '../components/Modal'
@@ -91,7 +93,7 @@ function ReportForm({
           <input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />
           Publish (visible to users)
         </label>
-        <p className="text-xs text-muted">PDF upload will be enabled once file storage is connected.</p>
+        <p className="text-xs text-muted">Upload a PDF from the report actions after saving.</p>
 
         {error && <p className="rounded-lg bg-danger/10 px-3 py-2 text-sm text-danger">{error}</p>}
 
@@ -120,6 +122,33 @@ export default function ReportsPage() {
     existing: null,
   })
   const [error, setError] = useState('')
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [target, setTarget] = useState<Report | null>(null)
+  const [progress, setProgress] = useState('')
+
+  const pickPdf = (r: Report) => {
+    setTarget(r)
+    fileRef.current?.click()
+  }
+
+  const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || !target) return
+    try {
+      setError('')
+      setProgress('Uploading...')
+      await uploadReportPdf(target, file, (d, t) =>
+        setProgress(`Uploading part ${d} of ${t}`),
+      )
+      refresh()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setProgress('')
+      setTarget(null)
+    }
+  }
 
   const refresh = () => {
     ;['reports', 'stats', 'activity', 'activityLog'].forEach((k) =>
@@ -156,6 +185,19 @@ export default function ReportsPage() {
           <Plus size={18} /> New report
         </button>
       </div>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/pdf"
+        className="hidden"
+        onChange={onFile}
+      />
+      {progress && (
+        <p className="mb-4 rounded-lg bg-accent/10 px-4 py-3 text-sm text-accent-soft">
+          {progress} for "{target?.title}". Do not close this page.
+        </p>
+      )}
 
       <div className="mb-4 flex flex-wrap gap-3">
         <div className="relative min-w-[220px] flex-1 sm:max-w-md">
@@ -229,6 +271,26 @@ export default function ReportsPage() {
                 <td className="px-5 py-3 text-muted">{fmtDate(r.createdAt)}</td>
                 <td className="px-5 py-3">
                   <div className="flex justify-end gap-2 text-xs">
+                    <button
+                      disabled={act.isPending || !!progress}
+                      onClick={() => pickPdf(r)}
+                      className="rounded-lg border border-line px-3 py-1.5 text-muted hover:bg-navy-700 disabled:opacity-50"
+                    >
+                      {r.hasFile ? 'Replace PDF' : 'Upload PDF'}
+                    </button>
+                    {r.hasFile && (
+                      <button
+                        disabled={act.isPending || !!progress}
+                        onClick={() => {
+                          if (window.confirm(`Remove PDF from "${r.title}"?`)) {
+                            act.mutate(() => removeReportPdf(r))
+                          }
+                        }}
+                        className="rounded-lg border border-line px-3 py-1.5 text-muted hover:bg-navy-700 disabled:opacity-50"
+                      >
+                        Remove PDF
+                      </button>
+                    )}
                     <button
                       onClick={() => setForm({ open: true, existing: r })}
                       className="rounded-lg border border-line px-3 py-1.5 text-muted hover:bg-navy-700"
